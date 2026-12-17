@@ -342,14 +342,25 @@ class IssueService {
     return updated;
   }
 
-  transitionIssue(id: string, status: IssueStatus, role: UserRole = 'employee'): Issue | undefined {
+  transitionIssue(id: string, status: IssueStatus, role: UserRole = 'employee', userId?: string): Issue | undefined {
     const issue = this.issues.get(id);
     if (!issue) return undefined;
 
     // Check if transitioning from in_review requires manager/owner role
-    if (issue.status === 'in_review' && (status === 'in_progress' || status === 'done')) {
-      if (role !== 'manager' && role !== 'owner') {
-        throw new Error('FORBIDDEN: Only managers and owners can move issues out of "in_review"');
+    if (issue.status === 'in_review') {
+      const isAssignee = userId && issue.assignee === userId;
+      const isManagerOrOwner = role === 'manager' || role === 'owner';
+      
+      if (status === 'in_progress') {
+        // Allow assignee to move back to in_progress, or manager/owner
+        if (!isAssignee && !isManagerOrOwner) {
+          throw new Error('FORBIDDEN: Only the assignee, managers, or owners can move issues from "in_review" back to "in_progress"');
+        }
+      } else if (status === 'done') {
+        // Only manager/owner can move to done
+        if (!isManagerOrOwner) {
+          throw new Error('FORBIDDEN: Only managers and owners can move issues from "in_review" to "done"');
+        }
       }
     }
 

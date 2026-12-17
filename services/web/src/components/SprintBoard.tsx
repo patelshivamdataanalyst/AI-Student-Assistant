@@ -20,6 +20,7 @@ export const SprintBoard: React.FC = () => {
   const [sprintTemplates, setSprintTemplates] = useState<SprintTemplate[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('');
   const [userRole, setUserRole] = useState<UserRole>('employee');
+  const [userId, setUserId] = useState<string>('current-user');
 
   const [sprintForm, setSprintForm] = useState({
     name: '',
@@ -123,9 +124,18 @@ export const SprintBoard: React.FC = () => {
     e.dataTransfer.dropEffect = 'move';
   };
 
-  const canTransitionFromInReview = (currentStatus: Issue['status'], newStatus: Issue['status']): boolean => {
-    if (currentStatus === 'in_review' && (newStatus === 'in_progress' || newStatus === 'done')) {
-      return userRole === 'manager' || userRole === 'owner';
+  const canTransitionFromInReview = (issue: Issue, newStatus: Issue['status']): boolean => {
+    if (issue.status === 'in_review') {
+      const isAssignee = issue.assignee === userId;
+      const isManagerOrOwner = userRole === 'manager' || userRole === 'owner';
+      
+      if (newStatus === 'in_progress') {
+        // Allow assignee to move back to in_progress, or manager/owner
+        return isAssignee || isManagerOrOwner;
+      } else if (newStatus === 'done') {
+        // Only manager/owner can move to done
+        return isManagerOrOwner;
+      }
     }
     return true;
   };
@@ -137,13 +147,17 @@ export const SprintBoard: React.FC = () => {
 
     // Find the issue to check its current status
     const issue = issues.find(i => i.id === issueId);
-    if (issue && !canTransitionFromInReview(issue.status, status)) {
-      setError('Only managers and owners can move issues out of "In Review"');
+    if (issue && !canTransitionFromInReview(issue, status)) {
+      if (status === 'in_progress') {
+        setError('Only the assignee, managers, or owners can move issues from "In Review" back to "In Progress"');
+      } else {
+        setError('Only managers and owners can move issues from "In Review" to "Done"');
+      }
       return;
     }
 
     try {
-      await apiService.updateIssue(issueId, { status }, userRole);
+      await apiService.updateIssue(issueId, { status }, userRole, userId);
       setIssues(prev => prev.map(issue => issue.id === issueId ? { ...issue, status } : issue));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update issue');
@@ -193,9 +207,22 @@ export const SprintBoard: React.FC = () => {
               <option value="manager">Manager</option>
               <option value="owner">Owner</option>
             </select>
+            <label style={{ fontSize: '0.875rem', fontWeight: 500, marginLeft: '1rem' }}>User ID:</label>
+            <select
+              value={userId}
+              onChange={e => setUserId(e.target.value)}
+              style={{ padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #d1d5db', minWidth: '150px' }}
+            >
+              <option value="current-user">Current User</option>
+              <option value="dev-1">dev-1</option>
+              <option value="dev-2">dev-2</option>
+              <option value="dev-team">dev-team</option>
+              <option value="architect">architect</option>
+              <option value="tech-writer">tech-writer</option>
+            </select>
             {userRole === 'employee' && (
               <span style={{ fontSize: '0.75rem', color: '#ef4444', background: '#fef2f2', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
-                Cannot move from In Review
+                Assignee can move to In Progress
               </span>
             )}
           </div>
@@ -249,6 +276,7 @@ export const SprintBoard: React.FC = () => {
         {STATUS_COLUMNS.map(column => {
           const isInReviewColumn = column.id === 'in_review';
           const isRestricted = isInReviewColumn && userRole === 'employee';
+          const restrictedText = isInReviewColumn && userRole === 'employee' ? 'Assignee or Manager+ only' : 'Manager+ only';
           const columnIssues = getIssuesByStatus(column.id);
           return (
             <div key={column.id} style={{ flex: '1 1 280px', minWidth: '280px', background: '#f9fafb', borderRadius: '8px', padding: '1rem', display: 'flex', flexDirection: 'column' }}>
@@ -257,7 +285,7 @@ export const SprintBoard: React.FC = () => {
                   <h4 style={{ margin: 0, color: getStatusColor(column.id) }}>{column.label}</h4>
                   {isRestricted && (
                     <span style={{ fontSize: '0.7rem', color: '#ef4444', background: '#fef2f2', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
-                      🔒 Manager+ only
+                      🔒 {restrictedText}
                     </span>
                   )}
                 </div>
@@ -271,7 +299,8 @@ export const SprintBoard: React.FC = () => {
                 style={{ flex: 1, minHeight: '200px', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
               >
                 {columnIssues.map(issue => {
-                  const isLocked = issue.status === 'in_review' && userRole === 'employee';
+                  const isAssignee = issue.assignee === userId;
+                  const isLocked = issue.status === 'in_review' && userRole === 'employee' && !isAssignee;
                   return (
                     <div
                       key={issue.id}
@@ -297,7 +326,12 @@ export const SprintBoard: React.FC = () => {
                           )}
                           {isLocked && (
                             <span style={{ fontSize: '0.7rem', color: '#ef4444', background: '#fef2f2', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
-                              🔒 Locked
+                              🔒 Locked (not assignee)
+                            </span>
+                          )}
+                          {isAssignee && issue.status === 'in_review' && userRole === 'employee' && (
+                            <span style={{ fontSize: '0.7rem', color: '#16a34a', background: '#f0fdf4', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
+                              ✓ Your ticket
                             </span>
                           )}
                         </div>

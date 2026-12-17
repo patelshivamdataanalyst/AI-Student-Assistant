@@ -33,6 +33,7 @@ export const Issues: React.FC = () => {
   const [templates, setTemplates] = useState<IssueTemplate[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<IssueType>('task');
   const [userRole, setUserRole] = useState<UserRole>('employee');
+  const [userId, setUserId] = useState<string>('current-user');
 
   const [formData, setFormData] = useState<IssueFormData>({
     title: '',
@@ -182,9 +183,22 @@ export const Issues: React.FC = () => {
               <option value="manager">Manager</option>
               <option value="owner">Owner</option>
             </select>
+            <label style={{ fontSize: '0.875rem', fontWeight: 500, marginLeft: '1rem' }}>User ID:</label>
+            <select
+              value={userId}
+              onChange={e => setUserId(e.target.value)}
+              style={{ padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #d1d5db', minWidth: '150px' }}
+            >
+              <option value="current-user">Current User</option>
+              <option value="dev-1">dev-1</option>
+              <option value="dev-2">dev-2</option>
+              <option value="dev-team">dev-team</option>
+              <option value="architect">architect</option>
+              <option value="tech-writer">tech-writer</option>
+            </select>
             {userRole === 'employee' && (
               <span style={{ fontSize: '0.75rem', color: '#ef4444', background: '#fef2f2', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
-                Cannot move from In Review
+                Assignee can move to In Progress
               </span>
             )}
           </div>

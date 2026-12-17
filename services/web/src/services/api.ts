@@ -150,18 +150,18 @@ class ApiService {
     return this.request(`/issues/${id}`);
   }
 
-  async updateIssue(id: string, request: UpdateIssueRequest, role?: UserRole): Promise<{ issue: Issue }> {
-    const body = role ? { ...request, role } : request;
+  async updateIssue(id: string, request: UpdateIssueRequest, role?: UserRole, userId?: string): Promise<{ issue: Issue }> {
+    const body = role || userId ? { ...request, ...(role && { role }), ...(userId && { userId }) } : request;
     return this.request(`/issues/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
   }
 
-  async transitionIssue(id: string, status: Issue['status'], role?: UserRole): Promise<{ issue: Issue }> {
+  async transitionIssue(id: string, status: Issue['status'], role?: UserRole, userId?: string): Promise<{ issue: Issue }> {
     return this.request(`/issues/${id}/transition`, {
       method: 'POST',
-      body: JSON.stringify({ status, role }),
+      body: JSON.stringify({ status, role, userId }),
     });
   }
 

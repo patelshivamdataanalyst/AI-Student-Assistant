@@ -291,14 +291,26 @@ router.patch('/:id', (req: Request, res: Response) => {
     }
 
     // Check if status is being changed and enforce role-based validation
-    const { status, role } = req.body;
+    const { status, role, userId } = req.body;
     if (status && ['backlog', 'ready', 'in_progress', 'in_review', 'done'].includes(status)) {
       const issue = issueService.getIssue(id) || issueService.getIssueByKey(id);
-      if (issue && issue.status === 'in_review' && (status === 'in_progress' || status === 'done')) {
+      if (issue && issue.status === 'in_review') {
         const userRole: UserRole = role && ['employee', 'manager', 'owner'].includes(role) ? role : 'employee';
-        if (userRole !== 'manager' && userRole !== 'owner') {
-          res.status(403).json({ error: 'Forbidden', message: 'Only managers and owners can move issues out of "in_review"', statusCode: 403 });
-          return;
+        const isAssignee = userId && issue.assignee === userId;
+        const isManagerOrOwner = userRole === 'manager' || userRole === 'owner';
+        
+        if (status === 'in_progress') {
+          // Allow assignee to move back to in_progress, or manager/owner
+          if (!isAssignee && !isManagerOrOwner) {
+            res.status(403).json({ error: 'Forbidden', message: 'Only the assignee, managers, or owners can move issues from "in_review" back to "in_progress"', statusCode: 403 });
+            return;
+          }
+        } else if (status === 'done') {
+          // Only manager/owner can move to done
+          if (!isManagerOrOwner) {
+            res.status(403).json({ error: 'Forbidden', message: 'Only managers and owners can move issues from "in_review" to "done"', statusCode: 403 });
+            return;
+          }
         }
       }
     }
@@ -320,7 +332,7 @@ router.patch('/:id', (req: Request, res: Response) => {
 router.post('/:id/transition', (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { status, role } = req.body;
+    const { status, role, userId } = req.body;
 
     if (!status || !['backlog', 'ready', 'in_progress', 'in_review', 'done'].includes(status)) {
       res.status(400).json({ error: 'Bad Request', message: 'Valid status is required', statusCode: 400 });
@@ -330,7 +342,7 @@ router.post('/:id/transition', (req: Request, res: Response) => {
     // Validate role if provided
     const userRole: UserRole = role && ['employee', 'manager', 'owner'].includes(role) ? role : 'employee';
 
-    const issue = issueService.transitionIssue(id, status as IssueStatus, userRole);
+    const issue = issueService.transitionIssue(id, status as IssueStatus, userRole, userId);
     
     if (!issue) {
       res.status(404).json({ error: 'Not Found', message: 'Issue not found', statusCode: 404 });

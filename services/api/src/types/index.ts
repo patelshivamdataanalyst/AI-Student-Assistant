@@ -151,6 +151,7 @@ export interface UpdateIssueRequest {
   components?: string[];
   sprint?: string;
   role?: UserRole;
+  userId?: string;
 }
 
 export interface IssueResponse {
