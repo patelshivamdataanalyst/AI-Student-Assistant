@@ -4,6 +4,7 @@ import {
   CreateIssueRequest,
   UpdateIssueRequest,
   IssueStatus,
+  UserRole,
 } from '../types';
 
 const router = Router();
@@ -289,6 +290,19 @@ router.patch('/:id', (req: Request, res: Response) => {
       return;
     }
 
+    // Check if status is being changed and enforce role-based validation
+    const { status, role } = req.body;
+    if (status && ['backlog', 'ready', 'in_progress', 'in_review', 'done'].includes(status)) {
+      const issue = issueService.getIssue(id) || issueService.getIssueByKey(id);
+      if (issue && issue.status === 'in_review' && (status === 'in_progress' || status === 'done')) {
+        const userRole: UserRole = role && ['employee', 'manager', 'owner'].includes(role) ? role : 'employee';
+        if (userRole !== 'manager' && userRole !== 'owner') {
+          res.status(403).json({ error: 'Forbidden', message: 'Only managers and owners can move issues out of "in_review"', statusCode: 403 });
+          return;
+        }
+      }
+    }
+
     const issue = issueService.updateIssue(id, req.body as UpdateIssueRequest);
     
     if (!issue) {
@@ -306,14 +320,17 @@ router.patch('/:id', (req: Request, res: Response) => {
 router.post('/:id/transition', (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status, role } = req.body;
 
     if (!status || !['backlog', 'ready', 'in_progress', 'in_review', 'done'].includes(status)) {
       res.status(400).json({ error: 'Bad Request', message: 'Valid status is required', statusCode: 400 });
       return;
     }
 
-    const issue = issueService.transitionIssue(id, status as IssueStatus);
+    // Validate role if provided
+    const userRole: UserRole = role && ['employee', 'manager', 'owner'].includes(role) ? role : 'employee';
+
+    const issue = issueService.transitionIssue(id, status as IssueStatus, userRole);
     
     if (!issue) {
       res.status(404).json({ error: 'Not Found', message: 'Issue not found', statusCode: 404 });
@@ -322,6 +339,11 @@ router.post('/:id/transition', (req: Request, res: Response) => {
 
     res.json({ issue });
   } catch (error) {
+    // Check for forbidden error
+    if (error instanceof Error && error.message.startsWith('FORBIDDEN:')) {
+      res.status(403).json({ error: 'Forbidden', message: error.message.replace('FORBIDDEN: ', ''), statusCode: 403 });
+      return;
+    }
     console.error('Failed to transition issue:', error);
     res.status(500).json({ error: 'Internal Server Error', message: 'Failed to transition issue', statusCode: 500 });
   }

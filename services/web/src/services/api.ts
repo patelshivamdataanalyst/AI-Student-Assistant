@@ -14,6 +14,7 @@ import type {
   IssuesListResponse,
   SprintsListResponse,
   MetricsResponse,
+  UserRole,
 } from '../types';
 
 const API_BASE = '/api/ai';
@@ -149,17 +150,18 @@ class ApiService {
     return this.request(`/issues/${id}`);
   }
 
-  async updateIssue(id: string, request: UpdateIssueRequest): Promise<{ issue: Issue }> {
+  async updateIssue(id: string, request: UpdateIssueRequest, role?: UserRole): Promise<{ issue: Issue }> {
+    const body = role ? { ...request, role } : request;
     return this.request(`/issues/${id}`, {
       method: 'PATCH',
-      body: JSON.stringify(request),
+      body: JSON.stringify(body),
     });
   }
 
-  async transitionIssue(id: string, status: Issue['status']): Promise<{ issue: Issue }> {
+  async transitionIssue(id: string, status: Issue['status'], role?: UserRole): Promise<{ issue: Issue }> {
     return this.request(`/issues/${id}/transition`, {
       method: 'POST',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, role }),
     });
   }
 

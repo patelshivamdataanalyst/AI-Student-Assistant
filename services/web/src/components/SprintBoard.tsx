@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiService } from '../services/api';
-import type { Sprint, Issue, SprintTemplate } from '../types';
+import type { Sprint, Issue, SprintTemplate, UserRole } from '../types';
 
 const STATUS_COLUMNS: { id: Issue['status']; label: string }[] = [
   { id: 'backlog', label: 'Backlog' },
@@ -19,6 +19,7 @@ export const SprintBoard: React.FC = () => {
   const [showCreateSprint, setShowCreateSprint] = useState(false);
   const [sprintTemplates, setSprintTemplates] = useState<SprintTemplate[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<string>('');
+  const [userRole, setUserRole] = useState<UserRole>('employee');
 
   const [sprintForm, setSprintForm] = useState({
     name: '',
@@ -122,13 +123,27 @@ export const SprintBoard: React.FC = () => {
     e.dataTransfer.dropEffect = 'move';
   };
 
+  const canTransitionFromInReview = (currentStatus: Issue['status'], newStatus: Issue['status']): boolean => {
+    if (currentStatus === 'in_review' && (newStatus === 'in_progress' || newStatus === 'done')) {
+      return userRole === 'manager' || userRole === 'owner';
+    }
+    return true;
+  };
+
   const handleDrop = async (e: React.DragEvent, status: Issue['status']) => {
     e.preventDefault();
     const issueId = e.dataTransfer.getData('issueId');
     if (!issueId) return;
 
+    // Find the issue to check its current status
+    const issue = issues.find(i => i.id === issueId);
+    if (issue && !canTransitionFromInReview(issue.status, status)) {
+      setError('Only managers and owners can move issues out of "In Review"');
+      return;
+    }
+
     try {
-      await apiService.updateIssue(issueId, { status });
+      await apiService.updateIssue(issueId, { status }, userRole);
       setIssues(prev => prev.map(issue => issue.id === issueId ? { ...issue, status } : issue));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update issue');
@@ -166,22 +181,41 @@ export const SprintBoard: React.FC = () => {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
         <h2 style={{ margin: 0 }}>Sprint Board</h2>
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          <select
-            value={selectedSprint?.id || ''}
-            onChange={e => {
-              const sprint = sprints.find(s => s.id === e.target.value);
-              if (sprint) handleSprintSelect(sprint);
-            }}
-            style={{ minWidth: '250px' }}
-          >
-            {sprints.map(sprint => (
-              <option key={sprint.id} value={sprint.id}>
-                {sprint.name} ({getSprintProgress(sprint)}%)
-              </option>
-            ))}
-          </select>
-          <button onClick={() => setShowCreateSprint(true)}>New Sprint</button>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem', background: '#f3f4f6', borderRadius: '6px' }}>
+            <label style={{ fontSize: '0.875rem', fontWeight: 500 }}>Role:</label>
+            <select
+              value={userRole}
+              onChange={e => setUserRole(e.target.value as UserRole)}
+              style={{ padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #d1d5db' }}
+            >
+              <option value="employee">Employee</option>
+              <option value="manager">Manager</option>
+              <option value="owner">Owner</option>
+            </select>
+            {userRole === 'employee' && (
+              <span style={{ fontSize: '0.75rem', color: '#ef4444', background: '#fef2f2', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
+                Cannot move from In Review
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            <select
+              value={selectedSprint?.id || ''}
+              onChange={e => {
+                const sprint = sprints.find(s => s.id === e.target.value);
+                if (sprint) handleSprintSelect(sprint);
+              }}
+              style={{ minWidth: '250px' }}
+            >
+              {sprints.map(sprint => (
+                <option key={sprint.id} value={sprint.id}>
+                  {sprint.name} ({getSprintProgress(sprint)}%)
+                </option>
+              ))}
+            </select>
+            <button onClick={() => setShowCreateSprint(true)}>New Sprint</button>
+          </div>
         </div>
       </div>
 
@@ -212,64 +246,87 @@ export const SprintBoard: React.FC = () => {
       )}
 
       <div style={{ display: 'flex', gap: '1rem', overflowX: 'auto', minHeight: '500px' }}>
-        {STATUS_COLUMNS.map(column => (
-          <div key={column.id} style={{ flex: '1 1 280px', minWidth: '280px', background: '#f9fafb', borderRadius: '8px', padding: '1rem', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', paddingBottom: '0.5rem', borderBottom: `2px solid ${getStatusColor(column.id)}` }}>
-              <h4 style={{ margin: 0, color: getStatusColor(column.id) }}>{column.label}</h4>
-              <span style={{ background: `${getStatusColor(column.id)}20`, color: getStatusColor(column.id), padding: '0.125rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: 600 }}>
-                {getIssuesByStatus(column.id).length}
-              </span>
-            </div>
-            <div
-              onDragOver={handleDragOver}
-              onDrop={e => handleDrop(e, column.id)}
-              style={{ flex: 1, minHeight: '200px', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
-            >
-              {getIssuesByStatus(column.id).map(issue => (
-                <div
-                  key={issue.id}
-                  draggable
-                  onDragStart={e => handleDragStart(e, issue)}
-                  style={{
-                    background: 'white',
-                    border: '1px solid #e5e7eb',
-                    borderRadius: '6px',
-                    padding: '1rem',
-                    cursor: 'grab',
-                    boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
-                    <strong style={{ fontSize: '0.875rem' }}>{issue.key}</strong>
-                    {issue.storyPoints && (
-                      <span style={{ fontSize: '0.75rem', color: '#6b7280', background: '#f3f4f6', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
-                        {issue.storyPoints} pts
-                      </span>
-                    )}
-                  </div>
-                  <p style={{ margin: '0 0 0.5rem', fontSize: '0.9rem', fontWeight: 500 }}>{issue.title}</p>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.7rem' }}>
-                    {issue.labels.slice(0, 3).map(label => (
-                      <span key={label} style={{ background: '#e5e7eb', color: '#374151', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
-                        {label}
-                      </span>
-                    ))}
-                  </div>
-                  {issue.assignee && (
-                    <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: '#6b7280' }}>
-                      👤 {issue.assignee}
-                    </div>
+        {STATUS_COLUMNS.map(column => {
+          const isInReviewColumn = column.id === 'in_review';
+          const isRestricted = isInReviewColumn && userRole === 'employee';
+          const columnIssues = getIssuesByStatus(column.id);
+          return (
+            <div key={column.id} style={{ flex: '1 1 280px', minWidth: '280px', background: '#f9fafb', borderRadius: '8px', padding: '1rem', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', paddingBottom: '0.5rem', borderBottom: `2px solid ${getStatusColor(column.id)}` }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <h4 style={{ margin: 0, color: getStatusColor(column.id) }}>{column.label}</h4>
+                  {isRestricted && (
+                    <span style={{ fontSize: '0.7rem', color: '#ef4444', background: '#fef2f2', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
+                      🔒 Manager+ only
+                    </span>
                   )}
                 </div>
-              ))}
-              {getIssuesByStatus(column.id).length === 0 && (
-                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9ca3af', fontSize: '0.875rem', border: '2px dashed #e5e7eb', borderRadius: '6px' }}>
-                  Drop issues here
-                </div>
-              )}
+                <span style={{ background: `${getStatusColor(column.id)}20`, color: getStatusColor(column.id), padding: '0.125rem 0.5rem', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: 600 }}>
+                  {columnIssues.length}
+                </span>
+              </div>
+              <div
+                onDragOver={handleDragOver}
+                onDrop={e => handleDrop(e, column.id)}
+                style={{ flex: 1, minHeight: '200px', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
+              >
+                {columnIssues.map(issue => {
+                  const isLocked = issue.status === 'in_review' && userRole === 'employee';
+                  return (
+                    <div
+                      key={issue.id}
+                      draggable={!isLocked}
+                      onDragStart={e => handleDragStart(e, issue)}
+                      style={{
+                        background: 'white',
+                        border: '1px solid #e5e7eb',
+                        borderRadius: '6px',
+                        padding: '1rem',
+                        cursor: isLocked ? 'not-allowed' : 'grab',
+                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                        opacity: isLocked ? 0.7 : 1,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
+                        <strong style={{ fontSize: '0.875rem' }}>{issue.key}</strong>
+                        <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center' }}>
+                          {issue.storyPoints && (
+                            <span style={{ fontSize: '0.75rem', color: '#6b7280', background: '#f3f4f6', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
+                              {issue.storyPoints} pts
+                            </span>
+                          )}
+                          {isLocked && (
+                            <span style={{ fontSize: '0.7rem', color: '#ef4444', background: '#fef2f2', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
+                              🔒 Locked
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <p style={{ margin: '0 0 0.5rem', fontSize: '0.9rem', fontWeight: 500 }}>{issue.title}</p>
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.7rem' }}>
+                        {issue.labels.slice(0, 3).map(label => (
+                          <span key={label} style={{ background: '#e5e7eb', color: '#374151', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
+                            {label}
+                          </span>
+                        ))}
+                      </div>
+                      {issue.assignee && (
+                        <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: '#6b7280' }}>
+                          👤 {issue.assignee}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {columnIssues.length === 0 && (
+                  <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9ca3af', fontSize: '0.875rem', border: '2px dashed #e5e7eb', borderRadius: '6px' }}>
+                    Drop issues here
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {showCreateSprint && (

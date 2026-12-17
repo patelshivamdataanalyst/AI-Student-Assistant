@@ -9,6 +9,7 @@ import {
   TicketMetrics,
   CreateIssueRequest,
   UpdateIssueRequest,
+  UserRole,
 } from '../types';
 
 class IssueService {
@@ -341,7 +342,17 @@ class IssueService {
     return updated;
   }
 
-  transitionIssue(id: string, status: IssueStatus): Issue | undefined {
+  transitionIssue(id: string, status: IssueStatus, role: UserRole = 'employee'): Issue | undefined {
+    const issue = this.issues.get(id);
+    if (!issue) return undefined;
+
+    // Check if transitioning from in_review requires manager/owner role
+    if (issue.status === 'in_review' && (status === 'in_progress' || status === 'done')) {
+      if (role !== 'manager' && role !== 'owner') {
+        throw new Error('FORBIDDEN: Only managers and owners can move issues out of "in_review"');
+      }
+    }
+
     return this.updateIssue(id, { status });
   }
 

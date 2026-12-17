@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiService } from '../services/api';
-import type { Issue, IssueType, IssueStatus, IssuePriority, CreateIssueRequest, IssueTemplate } from '../types';
+import type { Issue, IssueType, IssueStatus, IssuePriority, CreateIssueRequest, IssueTemplate, UserRole } from '../types';
 
 type IssueFilter = {
   status?: string;
@@ -32,6 +32,7 @@ export const Issues: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [templates, setTemplates] = useState<IssueTemplate[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<IssueType>('task');
+  const [userRole, setUserRole] = useState<UserRole>('employee');
 
   const [formData, setFormData] = useState<IssueFormData>({
     title: '',
@@ -169,7 +170,26 @@ export const Issues: React.FC = () => {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
         <h2 style={{ margin: 0 }}>Issues</h2>
-        <button onClick={() => setShowCreateModal(true)}>Create Issue</button>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem', background: '#f3f4f6', borderRadius: '6px' }}>
+            <label style={{ fontSize: '0.875rem', fontWeight: 500 }}>Role:</label>
+            <select
+              value={userRole}
+              onChange={e => setUserRole(e.target.value as UserRole)}
+              style={{ padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #d1d5db' }}
+            >
+              <option value="employee">Employee</option>
+              <option value="manager">Manager</option>
+              <option value="owner">Owner</option>
+            </select>
+            {userRole === 'employee' && (
+              <span style={{ fontSize: '0.75rem', color: '#ef4444', background: '#fef2f2', padding: '0.125rem 0.375rem', borderRadius: '9999px' }}>
+                Cannot move from In Review
+              </span>
+            )}
+          </div>
+          <button onClick={() => setShowCreateModal(true)}>Create Issue</button>
+        </div>
       </div>
 
       {error && <div className="error">{error}</div>}

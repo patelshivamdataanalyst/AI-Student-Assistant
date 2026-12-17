@@ -49,6 +49,7 @@ export interface ApiError {
 export type IssueType = 'bug' | 'feature' | 'task' | 'epic' | 'spike' | 'documentation';
 export type IssueStatus = 'backlog' | 'ready' | 'in_progress' | 'in_review' | 'done';
 export type IssuePriority = 'low' | 'medium' | 'high' | 'critical';
+export type UserRole = 'employee' | 'manager' | 'owner';
 
 export interface IssueTemplate {
   type: IssueType;
@@ -128,6 +129,7 @@ export interface UpdateIssueRequest {
   labels?: string[];
   components?: string[];
   sprint?: string;
+  role?: UserRole;
 }
 
 export interface IssueResponse {
