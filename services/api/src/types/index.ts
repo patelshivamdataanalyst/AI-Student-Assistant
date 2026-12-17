@@ -65,3 +65,112 @@ export interface Conversation {
   createdAt: Date;
   updatedAt: Date;
 }
+
+// Ticket Generation System Types
+export type IssueType = 'bug' | 'feature' | 'task' | 'epic' | 'spike' | 'documentation';
+export type IssueStatus = 'backlog' | 'ready' | 'in_progress' | 'in_review' | 'done';
+export type IssuePriority = 'low' | 'medium' | 'high' | 'critical';
+export type UserRole = 'employee' | 'manager' | 'owner';
+
+export interface IssueTemplate {
+  type: IssueType;
+  name: string;
+  description: string;
+  defaultFields: Partial<Issue>;
+}
+
+export interface Issue {
+  id: string;
+  key: string;
+  title: string;
+  description: string;
+  type: IssueType;
+  status: IssueStatus;
+  priority: IssuePriority;
+  storyPoints?: number;
+  assignee?: string;
+  reporter: string;
+  labels: string[];
+  components: string[];
+  sprint?: string;
+  createdAt: Date;
+  updatedAt: Date;
+  dueDate?: Date;
+  linkedPRs: string[];
+  branchName?: string;
+}
+
+export interface Sprint {
+  id: string;
+  name: string;
+  goal: string;
+  startDate: Date;
+  endDate: Date;
+  status: 'planned' | 'active' | 'completed' | 'cancelled';
+  issues: string[];
+  capacity?: number;
+}
+
+export interface SprintTemplate {
+  name: string;
+  description: string;
+  defaultIssues: Partial<Issue>[];
+  durationDays: number;
+}
+
+export interface TicketMetrics {
+  velocity: number[];
+  burndown: { date: string; remaining: number }[];
+  cycleTime: { issueKey: string; days: number }[];
+  throughput: number;
+}
+
+export interface CreateIssueRequest {
+  title: string;
+  description?: string;
+  type: IssueType;
+  status?: IssueStatus;
+  priority?: IssuePriority;
+  storyPoints?: number;
+  assignee?: string;
+  labels?: string[];
+  components?: string[];
+  sprint?: string;
+  dueDate?: Date;
+}
+
+export interface UpdateIssueRequest {
+  title?: string;
+  description?: string;
+  type?: IssueType;
+  status?: IssueStatus;
+  priority?: IssuePriority;
+  storyPoints?: number;
+  assignee?: string;
+  labels?: string[];
+  components?: string[];
+  sprint?: string;
+  role?: UserRole;
+  userId?: string;
+}
+
+export interface IssueResponse {
+  issue: Issue;
+}
+
+export interface IssuesListResponse {
+  issues: Issue[];
+  total: number;
+}
+
+export interface SprintResponse {
+  sprint: Sprint;
+}
+
+export interface SprintsListResponse {
+  sprints: Sprint[];
+}
+
+export interface MetricsResponse {
+  metrics: TicketMetrics;
+}

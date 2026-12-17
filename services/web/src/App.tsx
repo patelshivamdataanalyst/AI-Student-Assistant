@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Chat } from './components/Chat';
 import { Summarize } from './components/Summarize';
 import { GenerateQuestions } from './components/GenerateQuestions';
+import { Issues } from './components/Issues';
+import { SprintBoard } from './components/SprintBoard';
+import { MetricsDashboard } from './components/MetricsDashboard';
 import { apiService } from './services/api';
 
-type Tab = 'chat' | 'summarize' | 'questions';
+type Tab = 'chat' | 'summarize' | 'questions' | 'issues' | 'sprints' | 'metrics';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('chat');
@@ -24,7 +27,7 @@ export const App: React.FC = () => {
     }
   };
 
-  React.useEffect(() => {
+  useEffect(() => {
     checkHealth();
     const interval = setInterval(checkHealth, 30000);
     return () => clearInterval(interval);
@@ -53,6 +56,24 @@ export const App: React.FC = () => {
           >
             Questions
           </button>
+          <button
+            className={activeTab === 'issues' ? 'active' : ''}
+            onClick={() => setActiveTab('issues')}
+          >
+            Issues
+          </button>
+          <button
+            className={activeTab === 'sprints' ? 'active' : ''}
+            onClick={() => setActiveTab('sprints')}
+          >
+            Sprints
+          </button>
+          <button
+            className={activeTab === 'metrics' ? 'active' : ''}
+            onClick={() => setActiveTab('metrics')}
+          >
+            Metrics
+          </button>
         </nav>
       </header>
 
@@ -69,6 +90,9 @@ export const App: React.FC = () => {
           )}
           {activeTab === 'summarize' && <Summarize />}
           {activeTab === 'questions' && <GenerateQuestions />}
+          {activeTab === 'issues' && <Issues />}
+          {activeTab === 'sprints' && <SprintBoard />}
+          {activeTab === 'metrics' && <MetricsDashboard />}
         </div>
       </main>
     </div>

@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { config } from './config';
 import aiRoutes from './routes/ai';
+import issuesRoutes from './routes/issues';
 
 const app = express();
 
@@ -13,6 +14,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 app.use('/api/ai', aiRoutes);
+app.use('/api/issues', issuesRoutes);
 
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'asa-api' });
