@@ -1,0 +1,201 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum UserRole {
+  STUDENT
+  INSTRUCTOR
+  ADMIN
+}
+
+enum ConversationStatus {
+  ACTIVE
+  ARCHIVED
+  DELETED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+// ============================================================================
+// MODELS
+// ============================================================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  passwordHash  String    @map("password_hash")
+  avatar        String?
+  role          UserRole  @default(STUDENT)
+  emailVerified DateTime? @map("email_verified")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  conversations      Conversation[]
+  messages           Message[]
+  sessions           Session[]
+  questionSets       QuestionSet[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Conversation {
+  id        String             @id @default(cuid())
+  userId    String             @map("user_id")
+  title     String
+  status    ConversationStatus @default(ACTIVE)
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([userId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String      @map("conversation_id")
+  userId         String?     @map("user_id")
+  role           MessageRole
+  content        String
+  tokens         Int?
+  metadata       Json?
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId])
+  @@index([userId])
+  @@map("messages")
+}
+
+model Question {
+  id           String            @id @default(cuid())
+  topic        String
+  question     String
+  options      String[]          // JSON array of options
+  correctAnswer Int              @map("correct_answer")
+  explanation  String?
+  difficulty   QuestionDifficulty @default(MEDIUM)
+  tags         String[]          @default([])
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  questionSets QuestionSetQuestion[]
+
+  @@index([topic])
+  @@map("questions")
+}
+
+model QuestionSet {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  topic       String
+  userId      String   @map("user_id")
+  isPublic    Boolean  @default(false) @map("is_public")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questions  QuestionSetQuestion[]
+
+  @@index([userId])
+  @@index([topic])
+  @@map("question_sets")
+}
+
+model QuestionSetQuestion {
+  questionSetId String @map("question_set_id")
+  questionId    String @map("question_id")
+  order         Int
+
+  questionSet QuestionSet @relation(fields: [questionSetId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@id([questionSetId, questionId])
+  @@map("question_set_questions")
+}
+
+// ============================================================================
+// AI/ML MODELS
+// ============================================================================
+
+model Embedding {
+  id        String   @id @default(cuid())
+  content   String
+  vector    Unsupported("vector(1536)") // For pgvector
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // @@index([vector], type: "hnsw", map: "embedding_vector_idx") // Requires pgvector extension
+  @@map("embeddings")
+}
+
+model Document {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  source    String?
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  chunks DocumentChunk[]
+
+  @@index([title])
+  @@map("documents")
+}
+
+model DocumentChunk {
+  id         String   @id @default(cuid())
+  documentId String   @map("document_id")
+  content    String
+  embedding  Unsupported("vector(1536)") // For pgvector
+  metadata   Json?
+  order      Int
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  // @@index([embedding], type: "hnsw", map: "chunk_embedding_idx") // Requires pgvector extension
+  @@index([documentId])
+  @@map("document_chunks")
+}
