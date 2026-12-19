@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { Chat } from './components/Chat';
 import { Summarize } from './components/Summarize';
 import { GenerateQuestions } from './components/GenerateQuestions';
+import { DesignSystem } from './components/DesignSystem';
 import { apiService } from './services/api';
 
-type Tab = 'chat' | 'summarize' | 'questions';
+type Tab = 'chat' | 'summarize' | 'questions' | 'design-system';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>('chat');
@@ -53,6 +54,12 @@ export const App: React.FC = () => {
           >
             Questions
           </button>
+          <button
+            className={activeTab === 'design-system' ? 'active' : ''}
+            onClick={() => setActiveTab('design-system')}
+          >
+            Design System
+          </button>
         </nav>
       </header>
 
@@ -69,6 +76,7 @@ export const App: React.FC = () => {
           )}
           {activeTab === 'summarize' && <Summarize />}
           {activeTab === 'questions' && <GenerateQuestions />}
+          {activeTab === 'design-system' && <DesignSystem />}
         </div>
       </main>
     </div>
