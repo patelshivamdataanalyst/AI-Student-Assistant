@@ -1,4 +1,4 @@
-import React, { forwardRef, useState, useRef, useEffect } from 'react';
+import React, { forwardRef, useState, useRef } from 'react';
 import { cn } from '../utils/cn';
 import type { BaseComponentProps } from '../types';
 import { createPortal } from 'react-dom';
@@ -39,7 +39,7 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
       testId,
       ...props
     },
-    ref
+    _ref
   ) => {
     const [isVisible, setIsVisible] = useState(false);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
