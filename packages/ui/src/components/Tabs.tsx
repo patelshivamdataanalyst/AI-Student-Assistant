@@ -1,4 +1,4 @@
-import React, { forwardRef, useState, useRef, useEffect, useCallback } from 'react';
+import React, { forwardRef, useState, useRef, useCallback } from 'react';
 import { cn } from '../utils/cn';
 import type { BaseComponentProps } from '../types';
 
@@ -77,7 +77,6 @@ const Tabs = forwardRef<HTMLDivElement, TabsProps>(
     const handleKeyDown = useCallback(
       (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
         let newIndex = focusedIndex;
-        const enabledTabs = tabs.filter((tab) => !tab.disabled);
 
         switch (event.key) {
           case orientation === 'horizontal' ? 'ArrowRight' : 'ArrowDown':

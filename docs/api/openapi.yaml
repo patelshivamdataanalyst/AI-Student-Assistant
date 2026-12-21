@@ -1,0 +1,430 @@
+openapi: 3.0.3
+info:
+  title: AI Student Assistant API
+  description: API for AI-powered student study assistant including chat, summarization, and question generation
+  version: 1.0.0
+  contact:
+    name: Engineering Team
+    email: eng@asa-student-assistant.com
+  license:
+    name: Private
+    url: https://example.com/license
+
+servers:
+  - url: http://localhost:4000
+    description: Local development server
+  - url: https://api.asa-student-assistant.com
+    description: Production server
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      description: Returns the health status of the API including database connectivity
+      tags: [Health]
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/ai/health:
+    get:
+      summary: AI service health check
+      description: Returns the health status of the AI service (Groq)
+      tags: [AI]
+      responses:
+        '200':
+          description: AI service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIHealthResponse'
+
+  /api/ai/summarize:
+    post:
+      summary: Summarize text
+      description: Summarizes provided text using AI with configurable style and length
+      tags: [AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SummarizeRequest'
+      responses:
+        '200':
+          description: Summary generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummarizeResponse'
+        '400':
+          description: Validation error (missing or invalid text)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/ai/generate-questions:
+    post:
+      summary: Generate questions
+      description: Generates multiple-choice questions from a topic or reference notes
+      tags: [AI]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateQuestionsRequest'
+      responses:
+        '200':
+          description: Questions generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateQuestionsResponse'
+        '400':
+          description: Validation error (missing topic, invalid count)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/ai/chat/conversations:
+    post:
+      summary: Create conversation
+      description: Creates a new chat conversation
+      tags: [Chat]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  description: Conversation title
+                model:
+                  type: string
+                  description: AI model to use
+                  default: llama-3.1-70b-versatile
+                temperature:
+                  type: number
+                  description: Sampling temperature
+                  default: 0.7
+      responses:
+        '201':
+          description: Conversation created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      summary: List conversations
+      description: Retrieves all conversations for the authenticated user
+      tags: [Chat]
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  conversations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Conversation'
+                  total:
+                    type: integer
+
+  /api/ai/chat/conversations/{id}:
+    get:
+      summary: Get conversation
+      description: Retrieves a specific conversation with its messages
+      tags: [Chat]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Conversation details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '404':
+          description: Conversation not found
+
+    delete:
+      summary: Delete conversation
+      description: Deletes a conversation and all its messages
+      tags: [Chat]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Conversation deleted
+        '404':
+          description: Conversation not found
+
+  /api/ai/chat/conversations/{id}/messages:
+    post:
+      summary: Send message
+      description: Sends a message to a conversation and receives AI response (supports streaming)
+      tags: [Chat]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '200':
+          description: Message sent and AI response received
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: healthy
+        timestamp:
+          type: string
+          format: date-time
+        database:
+          type: string
+          example: connected
+
+    AIHealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: healthy
+        provider:
+          type: string
+          example: groq
+        model:
+          type: string
+          example: llama-3.1-70b-versatile
+
+    SummarizeRequest:
+      type: object
+      required:
+        - text
+      properties:
+        text:
+          type: string
+          description: Text to summarize
+          minLength: 1
+          maxLength: 50000
+        maxLength:
+          type: integer
+          description: Maximum summary length
+          default: 500
+          minimum: 50
+        style:
+          type: string
+          enum: [concise, detailed, bullet-points]
+          default: concise
+
+    SummarizeResponse:
+      type: object
+      properties:
+        summary:
+          type: string
+        originalLength:
+          type: integer
+        summaryLength:
+          type: integer
+
+    GenerateQuestionsRequest:
+      type: object
+      required:
+        - topic
+      properties:
+        topic:
+          type: string
+          description: Topic for question generation
+          minLength: 1
+        count:
+          type: integer
+          description: Number of questions to generate
+          default: 5
+          minimum: 1
+          maximum: 20
+        notes:
+          type: string
+          description: Reference notes for question generation
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+          default: medium
+
+    GenerateQuestionsResponse:
+      type: object
+      properties:
+        topic:
+          type: string
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Question'
+
+    Question:
+      type: object
+      properties:
+        id:
+          type: string
+        question:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        correctAnswer:
+          type: integer
+        explanation:
+          type: string
+        difficulty:
+          type: string
+
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, ARCHIVED, DELETED]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+        conversationId:
+          type: string
+        role:
+          type: string
+          enum: [USER, ASSISTANT, SYSTEM]
+        content:
+          type: string
+        tokens:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    SendMessageRequest:
+      type: object
+      required:
+        - messages
+      properties:
+        messages:
+          type: array
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+              content:
+                type: string
+        stream:
+          type: boolean
+          default: false
+        temperature:
+          type: number
+          default: 0.7
+        maxTokens:
+          type: integer
+          default: 2048
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        statusCode:
+          type: integer
+
+securitySchemes:
+  bearerAuth:
+    type: http
+    scheme: bearer
+    format: JWT
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Health
+    description: Health check endpoints
+  - name: AI
+    description: AI service endpoints (summarize, questions)
+  - name: Chat
+    description: Chat and conversation endpoints

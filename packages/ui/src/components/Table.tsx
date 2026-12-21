@@ -107,7 +107,7 @@ const Spinner = ({ size = 'md', label = 'Loading' }: { size?: 'sm' | 'md' | 'lg'
   );
 };
 
-const Skeleton = ({ variant = 'text', width, height, animation = 'pulse' }: { variant?: 'text' | 'rectangular'; width?: string | number; height?: string | number; animation?: 'pulse' | 'wave' | 'none' }) => {
+const Skeleton = ({ width, height, animation = 'pulse' }: { width?: string | number; height?: string | number; animation?: 'pulse' | 'wave' | 'none' }) => {
   return (
     <div
       className={cn(
@@ -191,7 +191,7 @@ function Table<T>({
       const comparison = String(aVal).localeCompare(String(bVal));
       return sortOrder === 'asc' ? comparison : -comparison;
     });
-  }, [data, sortBy, sortOrder, columns]);
+  }, [data, sortBy, sortOrder, columns, onSort]);
 
   if (loading) {
     return (
@@ -224,7 +224,7 @@ function Table<T>({
                   {selectable && <td className="px-4 py-3" />}
                   {columns.map((column) => (
                     <td key={column.key} className={cn('px-4 py-3', alignStyles[column.align || 'left'], bordered && 'border-b border-[var(--color-border-primary)]')}>
-                      <Skeleton variant="text" width="60%" animation="pulse" />
+                      <Skeleton width="60%" animation="pulse" />
                     </td>
                   ))}
                 </tr>
@@ -240,7 +240,7 @@ function Table<T>({
   }
 
   return (
-    <div className={cn('overflow-x-auto', className)} data-testid={testId}>
+    <div className={cn('overflow-x-auto', className)} data-testid={testId} {...props}>
       <table className="w-full" role="grid">
         <thead>
           <tr>
