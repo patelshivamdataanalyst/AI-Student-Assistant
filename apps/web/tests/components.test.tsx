@@ -135,7 +135,9 @@ describe('Summarize Component', () => {
     });
     
     await waitFor(() => {
-      expect(screen.getByText('Original: 100 chars → Summary: 20 chars (80% reduction)')).toBeInTheDocument();
+      expect(screen.getByText('Original: 100 chars')).toBeInTheDocument();
+      expect(screen.getByText('Summary: 20 chars')).toBeInTheDocument();
+      expect(screen.getByText('80% reduction')).toBeInTheDocument();
     });
   });
 
@@ -244,9 +246,9 @@ describe('GenerateQuestions Component', () => {
       expect(screen.getByText('What is 2+2?')).toBeInTheDocument();
     });
     
-    // Select option B (index 1)
-    const optionB = screen.getByText('4').closest('.question-option');
-    fireEvent.click(optionB!);
+    // Select option B (index 1 - value '4')
+    const radioOptions = screen.getAllByRole('radio');
+    fireEvent.click(radioOptions[1]);
     
     await waitFor(() => {
       const checkButton = screen.getByRole('button', { name: 'Check Answers' });
