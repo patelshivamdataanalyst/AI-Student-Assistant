@@ -46,7 +46,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       testId,
       ...props
     },
-    ref
+    _ref
   ) => {
     const modalRef = useRef<HTMLDivElement>(null);
     const previousActiveElement = useRef<HTMLElement | null>(null);

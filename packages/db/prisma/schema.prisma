@@ -38,6 +38,25 @@ enum QuestionDifficulty {
   HARD
 }
 
+enum DocStatus {
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum SourceType {
+  DOCUMENT
+  TOPIC
+  MANUAL
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_ANSWER
+  ESSAY
+}
+
 // ============================================================================
 // MODELS
 // ============================================================================
@@ -57,6 +76,8 @@ model User {
   messages           Message[]
   sessions           Session[]
   questionSets       QuestionSet[]
+  userPreferences    UserPreferences?
+  studyNotes         StudyNote[]
 
   @@map("users")
 }
@@ -83,6 +104,7 @@ model Conversation {
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages Message[]
+  chatContexts ChatContext[]
 
   @@index([userId])
   @@map("conversations")
@@ -119,6 +141,7 @@ model Question {
   updatedAt    DateTime          @updatedAt @map("updated_at")
 
   questionSets QuestionSetQuestion[]
+  practiceAttempts PracticeAttempt[]
 
   @@index([topic])
   @@map("questions")
@@ -136,6 +159,7 @@ model QuestionSet {
 
   user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   questions  QuestionSetQuestion[]
+  attempts   PracticeAttempt[]
 
   @@index([userId])
   @@index([topic])
@@ -171,15 +195,24 @@ model Embedding {
 
 model Document {
   id        String   @id @default(cuid())
+  userId    String   @map("user_id")
   title     String
-  content   String
+  originalName String?
+  mimeType  String?
+  size      Int?
+  storageUrl String?
+  status    DocStatus @default(PROCESSING)
   source    String?
   metadata  Json?
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  chunks DocumentChunk[]
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chunks        DocumentChunk[]
+  summaries     DocumentSummary[]
+  chatContexts  ChatContext[]
 
+  @@index([userId])
   @@index([title])
   @@map("documents")
 }
@@ -199,3 +232,109 @@ model DocumentChunk {
   @@index([documentId])
   @@map("document_chunks")
 }
+
+// ============================================================================
+// EXTENDED MODELS (ASA-22)
+// ============================================================================
+
+model UserPreferences {
+  id        String   @id @default(cuid())
+  userId    String   @unique @map("user_id")
+  theme     String   @default("system") // system, light, dark
+  language  String   @default("en")
+  emailNotifications Boolean @default(true) @map("email_notifications")
+  pushNotifications  Boolean @default(true) @map("push_notifications")
+  aiModel     String   @default("llama-3.1-70b-versatile")
+  temperature Float    @default(0.7)
+  maxTokens   Int?     @map("max_tokens")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model ChatContext {
+  id        String   @id @default(cuid())
+  sessionId String   @map("session_id")
+  documentId String  @map("document_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  session   Conversation @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  document  Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([documentId])
+  @@map("chat_contexts")
+}
+
+model DocumentSummary {
+  id          String   @id @default(cuid())
+  documentId  String   @map("document_id")
+  summary     String   @db.Text
+  style       String   @default("concise") // concise, detailed, bullet-points
+  tokenCount  Int?     @map("token_count")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@map("document_summaries")
+}
+
+model PracticeAttempt {
+  id          String   @id @default(cuid())
+  setId       String   @map("set_id")
+  userId      String   @map("user_id")
+  questionId  String   @map("question_id")
+  userAnswer  String?  @map("user_answer")
+  isCorrect   Boolean  @default(false) @map("is_correct")
+  timeSpent   Int?     @map("time_spent") // seconds
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  set       QuestionSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question  Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([setId])
+  @@index([userId])
+  @@index([questionId])
+  @@map("practice_attempts")
+}
+
+model StudyNote {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  title       String
+  content     String   @db.Text
+  sourceType  SourceType @default(MANUAL)
+  sourceId    String?  // Document ID or topic string
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sections  StudyNoteSection[]
+
+  @@index([userId])
+  @@map("study_notes")
+}
+
+model StudyNoteSection {
+  id          String   @id @default(cuid())
+  noteId      String   @map("note_id")
+  title       String
+  content     String   @db.Text
+  order       Int
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  note StudyNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([noteId])
+  @@map("study_note_sections")
+}
+
+// Alias: PracticeSet is the existing QuestionSet model
+// PracticeQuestion is the existing Question model

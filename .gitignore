@@ -33,6 +33,7 @@ coverage/
 # Cache
 .cache/
 .eslintcache
+.turbo/
 
 # Temporary files
 *.tmp
