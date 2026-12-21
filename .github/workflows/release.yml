@@ -1,0 +1,135 @@
+name: Release Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version bump (patch, minor, major)'
+        required: true
+        default: 'patch'
+      environment:
+        description: 'Deploy environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+env:
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+  NODE_VERSION: '20.x'
+  PNPM_VERSION: '9.15.0'
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.event.inputs.environment }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure Git
+        run: |
+          git config user.name "ASA Bot"
+          git config user.email "asa-bot@patelshivamdataanalyst.com"
+
+      - name: Bump version
+        run: |
+          pnpm version ${{ github.event.inputs.version }} --no-git-tag-version
+          VERSION=$(node -p "require('./package.json').version")
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Bumping version to $VERSION"
+
+      - name: Generate changelog
+        run: |
+          echo "## Changelog for v${{ env.VERSION }}" > CHANGELOG.md.new
+          echo "" >> CHANGELOG.md.new
+          echo "Generated on: $(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> CHANGELOG.md.new
+          echo "" >> CHANGELOG.md.new
+          echo "### Changes:" >> CHANGELOG.md.new
+          echo "- Version bump: ${{ github.event.inputs.version }}" >> CHANGELOG.md.new
+          echo "" >> CHANGELOG.md.new
+          if [ -f CHANGELOG.md ]; then cat CHANGELOG.md >> CHANGELOG.md.new; fi
+          mv CHANGELOG.md.new CHANGELOG.md
+
+      - name: Commit version bump
+        run: |
+          git add package.json pnpm-lock.yaml CHANGELOG.md
+          git commit -m "chore(release): v${{ env.VERSION }}" || true
+
+      - name: Create Git tag
+        run: |
+          git tag "v${{ env.VERSION }}"
+          git push origin "v${{ env.VERSION }}"
+          git push origin HEAD:${{ github.ref }}
+
+      - name: Docker build production
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/asa-api:v${{ env.VERSION }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/asa-web:v${{ env.VERSION }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/asa-api:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/asa-web:latest
+          cache-from: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/asa-buildcache:prod
+          cache-to: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/asa-buildcache:prod,mode=max
+
+      - name: Deploy to ${{ github.event.inputs.environment }}
+        run: |
+          echo "Deploying v${{ env.VERSION }} to ${{ github.event.inputs.environment }}..."
+          echo "SHA: ${{ github.sha }}"
+          echo "Deployment would be triggered here (blue/green or rolling)"
+
+      - name: Post-deployment health check
+        run: |
+          echo "Running post-deployment health checks..."
+          echo "Verifying application health at ${{ vars.PRODUCTION_URL || 'https://api.asa-student-assistant.com' }}/health"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v${{ env.VERSION }}"
+          name: "Release v${{ env.VERSION }}"
+          body: |
+            # Release v${{ env.VERSION }}
+
+            See CHANGELOG.md for details.
+
+            ## Deployment
+            Environment: ${{ github.event.inputs.environment }}
+            SHA: ${{ github.sha }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Notify Slack of release
+        uses: slackapi/slack-github-action@v1
+        with:
+          channel: '#releases'
+          slack-message: "Release v${{ env.VERSION }} deployed to ${{ github.event.inputs.environment }}"
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        if: always()

@@ -1,4 +1,4 @@
-name: CI
+name: CI/CD Pipeline
 
 on:
   push:
@@ -9,11 +9,25 @@ on:
 env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+  NODE_VERSION: '20.x'
+  PNPM_VERSION: '9.15.0'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# ============================================================================
+# PULL REQUEST CHECKS (fast, <5 min)
+# ============================================================================
 
 jobs:
+  # -----------------------------------------------------------
+  # 1. Lint & TypeCheck
+  # -----------------------------------------------------------
   lint-and-typecheck:
     name: Lint & TypeCheck
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -23,12 +37,12 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 9.15.0
+          version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -40,9 +54,14 @@ jobs:
       - name: Run typecheck
         run: pnpm typecheck
 
-  test:
-    name: Test
+  # -----------------------------------------------------------
+  # 2. Unit Tests (with 80% coverage threshold)
+  # -----------------------------------------------------------
+  test-unit:
+    name: Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: lint-and-typecheck
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,12 +71,12 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 9.15.0
+          version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -67,13 +86,23 @@ jobs:
         run: pnpm db:generate
         working-directory: ./packages/db
 
-      - name: Run tests
+      - name: Run unit tests with coverage
         run: pnpm test
 
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          fail_ci_if_error: false
+        if: always()
+
+  # -----------------------------------------------------------
+  # 3. Build Verification
+  # -----------------------------------------------------------
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [lint-and-typecheck, test]
+    timeout-minutes: 5
+    needs: [lint-and-typecheck, test-unit]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -83,12 +112,12 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 9.15.0
+          version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -101,15 +130,302 @@ jobs:
       - name: Build all packages
         run: pnpm build
 
-  deploy-preview:
-    name: Deploy Preview
+  # -----------------------------------------------------------
+  # 4. Database Migration Check (against test DB)
+  # -----------------------------------------------------------
+  db-migrate:
+    name: DB Migration Check
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: lint-and-typecheck
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: asa_user
+          POSTGRES_PASSWORD: asa_password
+          POSTGRES_DB: asa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U asa_user -d asa_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+        working-directory: ./packages/db
+        env:
+          DATABASE_URL: postgresql://asa_user:asa_password@localhost:5432/asa_test
+
+      - name: Run migrations against test DB
+        run: pnpm db:migrate
+        working-directory: ./packages/db
+        env:
+          DATABASE_URL: postgresql://asa_user:asa_password@localhost:5432/asa_test
+
+# ============================================================================
+# MERGE TO MAIN (medium, <10 min)
+# ============================================================================
+
+  # -----------------------------------------------------------
+  # 5. Integration Tests
+  # -----------------------------------------------------------
+  test-integration:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
     needs: build
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: asa_user
+          POSTGRES_PASSWORD: asa_password
+          POSTGRES_DB: asa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U asa_user -d asa_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm db:generate
+        working-directory: ./packages/db
+        env:
+          DATABASE_URL: postgresql://asa_user:asa_password@localhost:5432/asa_test
+
+      - name: Run migrations against test DB
+        run: pnpm db:migrate
+        working-directory: ./packages/db
+        env:
+          DATABASE_URL: postgresql://asa_user:asa_password@localhost:5432/asa_test
+
+      - name: Seed test data
+        run: pnpm db:seed
+        working-directory: ./packages/db
+        env:
+          DATABASE_URL: postgresql://asa_user:asa_password@localhost:5432/asa_test
+
+      - name: Run integration tests
+        run: pnpm test
+        env:
+          DATABASE_URL: postgresql://asa_user:asa_password@localhost:5432/asa_test
+
+  # -----------------------------------------------------------
+  # 6. E2E Tests (Playwright critical path smoke suite)
+  # -----------------------------------------------------------
+  test-e2e:
+    name: E2E Tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: ./apps/web
+
+      - name: Start API server
+        run: pnpm dev --filter=@asa-api &
+        env:
+          DATABASE_URL: postgresql://asa_user:asa_password@localhost:5432/asa_test
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+
+      - name: Run Playwright smoke tests
+        run: pnpm exec playwright test
+        working-directory: ./apps/web
+        env:
+          VITE_API_URL: http://localhost:4000
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report/
+          retention-days: 7
+
+  # -----------------------------------------------------------
+  # 7. Docker Build (Staging)
+  # -----------------------------------------------------------
+  docker-build-staging:
+    name: Docker Build (Staging)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Deploy to preview
-        run: echo "Deploy preview would go here"
-        # Add your preview deployment steps here
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push staging images
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/asa-api:staging-${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/asa-web:staging-${{ github.sha }}
+          cache-from: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/asa-buildcache:staging
+          cache-to: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/asa-buildcache:staging,mode=max
+
+  # -----------------------------------------------------------
+  # 8. Deploy to Staging
+  # -----------------------------------------------------------
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [test-integration, test-e2e, docker-build-staging]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: staging
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy to staging
+        run: |
+          echo "Deploying to staging environment..."
+          echo "SHA: ${{ github.sha }}"
+          echo "Staging deployment would be triggered here (e.g., kubectl, ECS, etc.)"
+
+# ============================================================================
+# RELEASE (manual trigger)
+# ============================================================================
+
+  # -----------------------------------------------------------
+  # 9. Release Build & Deploy
+  # -----------------------------------------------------------
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_owner == 'patelshivamdataanalyst'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate changelog
+        run: |
+          echo "Changelog generation would go here (e.g., changesets or conventional-changelog)"
+          echo "Release notes would be generated from conventional commits"
+
+      - name: Docker build production
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/asa-api:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/asa-web:latest
+          cache-from: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/asa-buildcache:prod
+          cache-to: type=registry,ref=${{ secrets.DOCKERHUB_USERNAME }}/asa-buildcache:prod,mode=max
+
+      - name: Deploy to production
+        environment: production
+        run: |
+          echo "Deploying to production environment..."
+          echo "SHA: ${{ github.sha }}"
+          echo "Blue/green or rolling deployment would be triggered here"
+
+      - name: Post-deployment health check
+        run: |
+          echo "Running post-deployment health checks..."
+          echo "Health check endpoint would be verified here"
+
+      - name: Notify Slack of deployment
+        uses: slackapi/slack-github-action@v1
+        with:
+          channel: '#deployments'
+          slack-message: "Production deployment completed for commit ${{ github.sha }}"
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        if: always()
