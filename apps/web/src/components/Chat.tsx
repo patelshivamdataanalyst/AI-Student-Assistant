@@ -115,6 +115,12 @@ export const Chat: React.FC<ChatProps> = ({ conversationId, onConversationCreate
     }
   };
 
+  const handleClearChat = () => {
+    setMessages([]);
+    setError(null);
+    setInput('');
+  };
+
   return (
     <Card className="chat-container" variant="outlined">
       <div className="chat-messages" style={{ maxHeight: '500px', overflowY: 'auto', padding: 'var(--space-4)' }}>
@@ -161,8 +167,11 @@ export const Chat: React.FC<ChatProps> = ({ conversationId, onConversationCreate
         </Button>
       </form>
 
-      <Button variant="ghost" onClick={handleNewChat} className="mt-4" style={{ alignSelf: 'flex-start' }}>
+      <Button variant="ghost" onClick={handleNewChat} className="mt-4" style={{ alignSelf: 'flex-start', marginRight: 'var(--space-3)' }}>
         New Chat
+      </Button>
+      <Button variant="outline" onClick={handleClearChat} className="mt-4" style={{ alignSelf: 'flex-start' }} disabled={!isLoading && messages.length === 0}>
+        Clear Chat
       </Button>
     </Card>
   );
