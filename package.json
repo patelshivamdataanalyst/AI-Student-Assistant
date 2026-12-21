@@ -14,7 +14,8 @@
     "db:migrate": "turbo run db:migrate --filter=@asa/db",
     "db:studio": "turbo run db:studio --filter=@asa/db",
     "format": "prettier --write \"**/*.{ts,tsx,json,md,yml,yaml}\"",
-    "prepare": "husky install"
+    "prepare": "husky install",
+    "setup": "node scripts/setup.js"
   },
   "devDependencies": {
     "@types/node": "^20.10.0",
