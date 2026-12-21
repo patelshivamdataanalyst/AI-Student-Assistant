@@ -118,6 +118,7 @@ const SkeletonText = forwardRef<HTMLDivElement, SkeletonTextProps>(
         className={cn('space-y-2', className)}
         style={{
           lineHeight,
+          marginBottom: `${spacing}px`,
         } as React.CSSProperties}
         {...props}
       >
