@@ -1,7 +1,7 @@
 import React, { forwardRef, useState, useRef, useEffect, useCallback } from 'react';
 import { cn } from '../utils/cn';
 import type { BaseComponentProps } from '../types';
-import { ChevronDownIcon, CheckIcon } from './icons';
+import { ChevronDownIcon } from './icons';
 import { Button } from './Button';
 
 interface DropdownItem {
@@ -46,7 +46,7 @@ const DropdownMenu = forwardRef<HTMLDivElement, DropdownMenuProps>(
       'aria-label': ariaLabel,
       ...props
     },
-    ref
+    _ref
   ) => {
     const menuRef = useRef<HTMLDivElement>(null);
 
@@ -135,14 +135,13 @@ const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
       onSelect,
       placeholder,
       disabled = false,
-      align = 'left',
       closeOnSelect = true,
       maxHeight = 280,
       className,
       testId,
       ...props
     },
-    ref
+    _ref
   ) => {
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);

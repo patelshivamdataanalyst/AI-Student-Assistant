@@ -1,6 +1,6 @@
 // Shared types for UI components
 
-import React from 'react';
+import type React from 'react';
 
 /** Common component props */
 export interface BaseComponentProps {

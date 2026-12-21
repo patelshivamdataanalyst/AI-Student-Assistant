@@ -22,10 +22,6 @@ const paddingStyles = {
   lg: 'p-8',
 };
 
-interface CardRef {
-  (node: HTMLDivElement | null): void;
-}
-
 const Card = forwardRef<HTMLDivElement, CardProps>(
   (
     {
