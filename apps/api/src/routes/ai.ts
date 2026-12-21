@@ -64,12 +64,12 @@ router.post('/chat/conversations/:id/messages', async (req: Request, res: Respon
     }
 
     if (!messages || !Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({ error: 'Bad Request', message: 'Messages array is required', statusCode: 400 });
+      return res.status(400).json({ error: 'ValidationError', message: 'Messages array is required', statusCode: 400 });
     }
 
     const lastMessage = messages[messages.length - 1];
     if (lastMessage.role !== 'user') {
-      return res.status(400).json({ error: 'Bad Request', message: 'Last message must be from user', statusCode: 400 });
+      return res.status(400).json({ error: 'ValidationError', message: 'Last message must be from user', statusCode: 400 });
     }
 
     conversationService.addMessage(id, lastMessage);
