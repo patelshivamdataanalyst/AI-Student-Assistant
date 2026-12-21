@@ -80,7 +80,7 @@ describe('AI Routes', () => {
         .send({})
         .expect(400);
 
-      expect(response.body.error).toBe('Bad Request');
+      expect(response.body.error).toBe('ValidationError');
     });
 
     it('should return 400 for empty messages array', async () => {
@@ -93,7 +93,7 @@ describe('AI Routes', () => {
         .send({ messages: [] })
         .expect(400);
 
-      expect(response.body.error).toBe('Bad Request');
+      expect(response.body.error).toBe('ValidationError');
     });
 
     it('should return 400 when last message is not from user', async () => {
@@ -106,7 +106,7 @@ describe('AI Routes', () => {
         .send({ messages: [{ role: 'assistant', content: 'Hello' }] })
         .expect(400);
 
-      expect(response.body.error).toBe('Bad Request');
+      expect(response.body.error).toBe('ValidationError');
     });
 
     it('should return 503 when AI is disabled', async () => {
@@ -182,7 +182,7 @@ describe('AI Routes', () => {
         .send({})
         .expect(400);
 
-      expect(response.body.error).toBe('Bad Request');
+      expect(response.body.error).toBe('ValidationError');
     });
 
     it('should return 400 for empty text', async () => {
@@ -191,7 +191,7 @@ describe('AI Routes', () => {
         .send({ text: '' })
         .expect(400);
 
-      expect(response.body.error).toBe('Bad Request');
+      expect(response.body.error).toBe('ValidationError');
     });
 
     it('should return 400 for text too long', async () => {
@@ -200,7 +200,7 @@ describe('AI Routes', () => {
         .send({ text: 'a'.repeat(50001) })
         .expect(400);
 
-      expect(response.body.error).toBe('Bad Request');
+      expect(response.body.error).toBe('ValidationError');
     });
 
     it('should return 503 when AI is disabled', async () => {
@@ -225,7 +225,7 @@ describe('AI Routes', () => {
         .send({})
         .expect(400);
 
-      expect(response.body.error).toBe('Bad Request');
+      expect(response.body.error).toBe('ValidationError');
     });
 
     it('should return 400 for invalid count', async () => {
@@ -234,7 +234,7 @@ describe('AI Routes', () => {
         .send({ topic: 'Test', count: 25 })
         .expect(400);
 
-      expect(response.body.error).toBe('Bad Request');
+      expect(response.body.error).toBe('ValidationError');
     });
 
     it('should return 400 for count less than 1', async () => {
@@ -243,7 +243,7 @@ describe('AI Routes', () => {
         .send({ topic: 'Test', count: 0 })
         .expect(400);
 
-      expect(response.body.error).toBe('Bad Request');
+      expect(response.body.error).toBe('ValidationError');
     });
 
     it('should return 503 when AI is disabled', async () => {

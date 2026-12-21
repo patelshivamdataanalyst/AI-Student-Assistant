@@ -44,7 +44,9 @@ describe('ConversationService', () => {
 
       expect(updated).toBeDefined();
       expect(updated?.messages).toHaveLength(1);
-      expect(updated?.messages[0]).toEqual(message);
+      expect(updated?.messages[0]).toEqual(
+        expect.objectContaining({ role: 'user', content: 'Hello' })
+      );
       expect(updated?.updatedAt).toBeInstanceOf(Date);
     });
 

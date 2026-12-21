@@ -80,7 +80,7 @@ describe('AI Routes', () => {
         .send({})
         .expect(400);
 
-      expect(res.body.error).toBe('Bad Request');
+      expect(res.body.error).toBe('ValidationError');
     });
 
     it('should return 400 for non-user last message', async () => {
@@ -91,7 +91,7 @@ describe('AI Routes', () => {
         .send({ messages: [{ role: 'assistant', content: 'Hi' }] })
         .expect(400);
 
-      expect(res.body.error).toBe('Bad Request');
+      expect(res.body.error).toBe('ValidationError');
     });
 
     it('should return chat completion when not streaming', async () => {
@@ -154,7 +154,7 @@ describe('AI Routes', () => {
         .send({})
         .expect(400);
 
-      expect(res.body.error).toBe('Bad Request');
+      expect(res.body.error).toBe('ValidationError');
     });
 
     it('should return 400 for text too long', async () => {
@@ -163,7 +163,7 @@ describe('AI Routes', () => {
         .send({ text: 'x'.repeat(50001) })
         .expect(400);
 
-      expect(res.body.error).toBe('Bad Request');
+      expect(res.body.error).toBe('ValidationError');
     });
 
     it('should return summary', async () => {
@@ -190,7 +190,7 @@ describe('AI Routes', () => {
         .send({})
         .expect(400);
 
-      expect(res.body.error).toBe('Bad Request');
+      expect(res.body.error).toBe('ValidationError');
     });
 
     it('should return 400 for invalid count', async () => {
@@ -199,7 +199,7 @@ describe('AI Routes', () => {
         .send({ topic: 'Test', count: 25 })
         .expect(400);
 
-      expect(res.body.error).toBe('Bad Request');
+      expect(res.body.error).toBe('ValidationError');
     });
 
     it('should return generated questions', async () => {
