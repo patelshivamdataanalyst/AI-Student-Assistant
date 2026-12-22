@@ -125,19 +125,19 @@ export const Chat: React.FC<ChatProps> = ({ conversationId, onConversationCreate
     <Card className="chat-container" variant="outlined">
       <div className="chat-messages" style={{ maxHeight: '500px', overflowY: 'auto', padding: 'var(--space-4)' }}>
         {messages.map((msg, idx) => (
-          <div key={idx} className={`chat-message ${msg.role}`} style={{ marginBottom: 'var(--space-4)', padding: 'var(--space-3)', borderRadius: 'var(--radius-lg)', backgroundColor: msg.role === 'user' ? 'var(--color-primary-50)' : 'var(--color-secondary-50)', maxWidth: '80%', alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
-            <div style={{ fontWeight: 'var(--font-weight-medium)', fontSize: 'var(--font-size-sm)', color: 'var(--color-text-tertiary)', marginBottom: 'var(--space-1)' }}>
+          <div key={idx} className={`chat-message ${msg.role}`} style={{ marginBottom: 'var(--space-4)', padding: 'var(--space-3)', borderRadius: 'var(--radius-lg)', backgroundColor: msg.role === 'user' ? 'var(--color-primary-100)' : 'var(--color-secondary-50)', border: msg.role === 'user' ? '1px solid var(--color-primary-200)' : 'none', maxWidth: '80%', alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
+            <div style={{ fontWeight: 'var(--font-weight-medium)', fontSize: 'var(--font-size-sm)', color: msg.role === 'user' ? 'var(--color-primary-700)' : 'var(--color-text-tertiary)', marginBottom: 'var(--space-1)' }}>
               {msg.role === 'user' ? 'You' : 'Assistant'}
             </div>
-            <div style={{ whiteSpace: 'pre-wrap' }}>{msg.content}</div>
+            <div style={{ whiteSpace: 'pre-wrap', color: 'var(--color-text-primary)' }}>{msg.content}</div>
           </div>
         ))}
         {isStreaming && (
-          <div className="chat-message assistant" style={{ marginBottom: 'var(--space-4)', padding: 'var(--space-3)', borderRadius: 'var(--radius-lg)', backgroundColor: 'var(--color-secondary-50)', maxWidth: '80%' }}>
+          <div className="chat-message assistant" style={{ marginBottom: 'var(--space-4)', padding: 'var(--space-3)', borderRadius: 'var(--radius-lg)', backgroundColor: 'var(--color-secondary-50)', border: '1px solid var(--color-border-primary)', maxWidth: '80%' }}>
             <div style={{ fontWeight: 'var(--font-weight-medium)', fontSize: 'var(--font-size-sm)', color: 'var(--color-text-tertiary)', marginBottom: 'var(--space-1)' }}>
               Assistant
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', color: 'var(--color-text-primary)' }}>
               <Spinner size="sm" />
               <span>Thinking...</span>
             </div>
