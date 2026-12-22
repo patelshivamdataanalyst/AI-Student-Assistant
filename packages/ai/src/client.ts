@@ -43,7 +43,7 @@ export class GroqClient {
       apiKey: config.apiKey,
       baseURL: config.baseURL,
     });
-    this.defaultModel = config.model || 'llama-3.1-70b-versatile';
+    this.defaultModel = config.model || 'openai/gpt-oss-120b';
     this.defaultMaxTokens = config.maxTokens || 4096;
     this.defaultTemperature = config.temperature || 0.7;
   }
