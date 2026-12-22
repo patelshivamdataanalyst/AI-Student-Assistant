@@ -61,7 +61,9 @@ export class AIPipelines {
     });
 
     try {
-      const parsed = JSON.parse(response.content);
+      // Groq may wrap JSON in markdown code fences; strip them before parsing
+      const cleaned = response.content.replace(/```json\s*/gi, '').replace(/```\s*$/gi, '').trim();
+      const parsed = JSON.parse(cleaned);
       return {
         questions: parsed.questions || [],
       };
